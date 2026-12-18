@@ -35,4 +35,413 @@
     .logo {
       width: 38px; height: 38px; border-radius: 12px;
       background: linear-gradient(135deg, #3b82f6, #06b6d4);
-      display: grid; place-items:
+      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+    }
+    .title { font-size: 17px; font-weight: 700; }
+    .subtitle { font-size: 12px; color: var(--muted); }
+    .btn-ghost {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 10px; font-size: 12px; cursor: pointer;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; margin-bottom: 12px;
+    }
+    .balance-top { display: flex; justify-content: space-between; align-items: center; }
+    .balance-val { font-size: 30px; font-weight: 800; margin: 6px 0 12px; }
+    .seg {
+      display: inline-flex; background: var(--surface-2); padding: 3px; border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .seg button {
+      background: transparent; color: var(--muted); border: 0; padding: 5px 10px;
+      border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .seg button.active { background: var(--accent); color: #fff; }
+    .row-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn {
+      border: 0; border-radius: 12px; padding: 12px 14px; font-weight: 700;
+      font-size: 14px; cursor: pointer; color: #fff; background: var(--accent);
+    }
+    .btn.secondary { background: var(--surface-2); border: 1px solid var(--border); }
+    .btn.green { background: var(--accent-2); color: #07130b; }
+    .asset {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid var(--border);
+    }
+    .asset:last-child { border-bottom: 0; padding-bottom: 0; }
+    .asset-name { font-weight: 700; font-size: 15px; }
+    .asset-sub { font-size: 12px; color: var(--muted); }
+    .right { text-align: right; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
+    input, select {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: 15px;
+    }
+    .p2p-item {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; margin-bottom: 10px;
+    }
+    .p2p-top { display: flex; justify-content: space-between; font-weight: 700; }
+    .p2p-meta { font-size: 12px; color: var(--muted); margin: 6px 0 10px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+      background: rgba(59, 130, 246, 0.16); color: #93c5fd; margin-right: 6px;
+    }
+    .author-bar {
+      position: fixed; left: 0; right: 0; bottom: 64px;
+      display: flex; justify-content: center; pointer-events: none; z-index: 9;
+    }
+    .author-pill {
+      background: rgba(19, 24, 34, 0.92); backdrop-filter: blur(10px);
+      border: 1px solid var(--border); color: var(--muted);
+      font-size: 12px; padding: 5px 12px; border-radius: 999px;
+    }
+    .author-pill strong { color: var(--text); font-weight: 600; }
+    .nav {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: rgba(11, 14, 20, 0.95); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border); z-index: 10;
+    }
+    .nav-inner {
+      max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr);
+    }
+    .nav button {
+      background: transparent; border: 0; color: var(--muted); padding: 10px 4px;
+      font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .nav button.active { color: #60a5fa; }
+    .hidden { display: none; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 20;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 420px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 18px; padding: 18px;
+    }
+    .toast {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      background: #16a34a; color: #fff; padding: 10px 16px; border-radius: 12px;
+      font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.2s; z-index: 30;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="toast" id="toast"></div>
+
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        <div class="logo">₿</div>
+        <div>
+          <div class="title">CryptoBot P2P</div>
+          <div class="subtitle" id="userLabel">Telegram Mini App</div>
+        </div>
+      </div>
+      <button class="btn-ghost" onclick="resetDemo()">Сбросить демо</button>
+    </div>
+
+    <!-- Кошелёк -->
+    <section id="tab-wallet">
+      <div class="card">
+        <div class="balance-top">
+          <span class="subtitle">Общий баланс</span>
+          <div class="seg">
+            <button id="curUSD" class="active" onclick="setFiat('USD')">USD</button>
+            <button id="curRUB" onclick="setFiat('RUB')">RUB</button>
+          </div>
+        </div>
+        <div class="balance-val" id="totalBalance">$0.00</div>
+        <div class="row-actions">
+          <button class="btn green" onclick="openModal('deposit')">Пополнить</button>
+          <button class="btn secondary" onclick="openModal('withdraw')">Вывести</button>
+        </div>
+      </div>
+
+      <div class="card" id="assetsList"></div>
+    </section>
+
+    <!-- Обмен -->
+    <section id="tab-swap" class="hidden">
+      <div class="card">
+        <div class="title" style="margin-bottom: 6px;">Мгновенный обмен</div>
+        <div class="subtitle">Комиссия сервиса: 0.5%</div>
+
+        <label>Отдаю</label>
+        <select id="swapFrom" onchange="calcSwap()">
+          <option value="USDT">USDT</option>
+          <option value="TON">TON</option>
+          <option value="BTC">BTC</option>
+        </select>
+        <input id="swapAmount" type="number" step="any" placeholder="0.00" oninput="calcSwap()" />
+
+        <label>Получаю</label>
+        <select id="swapTo" onchange="calcSwap()">
+          <option value="TON">TON</option>
+          <option value="USDT">USDT</option>
+          <option value="BTC">BTC</option>
+        </select>
+        <input id="swapResult" type="text" readonly placeholder="0.00" />
+
+        <button class="btn" style="width:100%; margin-top:14px;" onclick="executeSwap()">Обменять</button>
+      </div>
+    </section>
+
+    <!-- P2P -->
+    <section id="tab-p2p" class="hidden">
+      <div class="card">
+        <div class="balance-top" style="margin-bottom: 10px;">
+          <div class="seg">
+            <button id="p2pBuy" class="active" onclick="setP2pSide('buy')">Купить</button>
+            <button id="p2pSell" onclick="setP2pSide('sell')">Продать</button>
+          </div>
+          <select id="p2pAsset" style="width:auto; padding:7px 10px; font-size:13px;" onchange="renderP2P()">
+            <option value="USDT">USDT</option>
+            <option value="TON">TON</option>
+            <option value="BTC">BTC</option>
+          </select>
+        </div>
+        <div id="p2pList"></div>
+      </div>
+    </section>
+
+    <!-- История -->
+    <section id="tab-history" class="hidden">
+      <div class="card" id="historyList"></div>
+    </section>
+  </div>
+
+  <div class="author-bar">
+    <div class="author-pill">Спроектировал: <strong>Амичба Осман</strong></div>
+  </div>
+
+  <nav class="nav">
+    <div class="nav-inner">
+      <button id="nav-wallet" class="active" onclick="switchTab('wallet')">Кошелёк</button>
+      <button id="nav-swap" onclick="switchTab('swap')">Обмен</button>
+      <button id="nav-p2p" onclick="switchTab('p2p')">P2P</button>
+      <button id="nav-history" onclick="switchTab('history')">История</button>
+    </div>
+  </nav>
+
+  <!-- Модалка пополнения / вывода -->
+  <div class="modal-bg" id="modal">
+    <div class="modal">
+      <div class="title" id="modalTitle">Операция</div>
+      <label>Монета</label>
+      <select id="modalAsset">
+        <option value="USDT">USDT</option>
+        <option value="TON">TON</option>
+        <option value="BTC">BTC</option>
+      </select>
+      <label>Сумма</label>
+      <input id="modalAmount" type="number" step="any" placeholder="100" />
+      <div class="row-actions" style="margin-top:14px;">
+        <button class="btn secondary" onclick="closeModal()">Отмена</button>
+        <button class="btn green" onclick="confirmModal()">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (u) document.getElementById('userLabel').textContent = '@' + (u.username || u.first_name);
+    }
+
+    const PRICES_USD = { USDT: 1, TON: 5.4, BTC: 88000 };
+    const RUB_RATE = 96;
+    const STORAGE_KEY = 'cryptobot_amichba_v1';
+
+    const defaultState = () => ({
+      fiat: 'USD',
+      p2pSide: 'buy',
+      balances: { USDT: 1250, TON: 45, BTC: 0.015 },
+      history: [
+        { id: 1, text: 'Демо-баланс начислен: +1250 USDT', time: 'сегодня' }
+      ]
+    });
+
+    let state = loadState();
+    let modalMode = 'deposit';
+
+    function loadState() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultState();
+      } catch {
+        return defaultState();
+      }
+    }
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+      setTimeout(() => el.classList.remove('show'), 2200);
+    }
+    function resetDemo() {
+      state = defaultState();
+      saveState();
+      renderAll();
+      toast('Демо-данные сброшены');
+    }
+    function switchTab(tab) {
+      ['wallet', 'swap', 'p2p', 'history'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('nav-' + t).classList.toggle('active', t === tab);
+      });
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+    }
+    function setFiat(fiat) {
+      state.fiat = fiat;
+      document.getElementById('curUSD').classList.toggle('active', fiat === 'USD');
+      document.getElementById('curRUB').classList.toggle('active', fiat === 'RUB');
+      saveState();
+      renderWallet();
+    }
+    function renderWallet() {
+      const mult = state.fiat === 'RUB' ? RUB_RATE : 1;
+      const sym = state.fiat === 'RUB' ? '₽' : '$';
+      let total = 0;
+      let html = '';
+      for (const coin of ['USDT', 'TON', 'BTC']) {
+        const bal = state.balances[coin] || 0;
+        const val = bal * PRICES_USD[coin] * mult;
+        total += val;
+        html += `
+          <div class="asset">
+            <div>
+              <div class="asset-name">${coin}</div>
+              <div class="asset-sub">Курс: ${sym}${(PRICES_USD[coin] * mult).toLocaleString('ru-RU', { maximumFractionDigits: 2 })}</div>
+            </div>
+            <div class="right">
+              <div class="asset-name">${bal}</div>
+              <div class="asset-sub">${sym}${val.toLocaleString('ru-RU', { maximumFractionDigits: 2 })}</div>
+            </div>
+          </div>`;
+      }
+      document.getElementById('assetsList').innerHTML = html;
+      document.getElementById('totalBalance').textContent =
+        sym + total.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function openModal(mode) {
+      modalMode = mode;
+      document.getElementById('modalTitle').textContent = mode === 'deposit' ? 'Пополнить баланс' : 'Вывести средства';
+      document.getElementById('modalAmount').value = '';
+      document.getElementById('modal').classList.add('open');
+    }
+    function closeModal() {
+      document.getElementById('modal').classList.remove('open');
+    }
+    function confirmModal() {
+      const coin = document.getElementById('modalAsset').value;
+      const amt = parseFloat(document.getElementById('modalAmount').value);
+      if (!amt || amt <= 0) return toast('Введите корректную сумму');
+      if (modalMode === 'withdraw' && (state.balances[coin] || 0) < amt) {
+        return toast('Недостаточно средств');
+      }
+      state.balances[coin] = (state.balances[coin] || 0) + (modalMode === 'deposit' ? amt : -amt);
+      state.history.unshift({
+        id: Date.now(),
+        text: `${modalMode === 'deposit' ? 'Пополнение' : 'Вывод'}: ${amt} ${coin}`,
+        time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+      });
+      saveState();
+      closeModal();
+      renderAll();
+      toast('Операция выполнена');
+    }
+    function calcSwap() {
+      const from = document.getElementById('swapFrom').value;
+      const to = document.getElementById('swapTo').value;
+      const amt = parseFloat(document.getElementById('swapAmount').value) || 0;
+      if (from === to) {
+        document.getElementById('swapResult').value = amt.toFixed(6);
+        return;
+      }
+      const res = (amt * PRICES_USD[from] / PRICES_USD[to]) * 0.995;
+      document.getElementById('swapResult').value = res ? res.toFixed(6) : '';
+    }
+    function executeSwap() {
+      const from = document.getElementById('swapFrom').value;
+      const to = document.getElementById('swapTo').value;
+      const amt = parseFloat(document.getElementById('swapAmount').value);
+      if (from === to) return toast('Выберите разные монеты');
+      if (!amt || amt <= 0 || (state.balances[from] || 0) < amt) return toast('Недостаточно средств');
+      const got = (amt * PRICES_USD[from] / PRICES_USD[to]) * 0.995;
+      state.balances[from] -= amt;
+      state.balances[to] = (state.balances[to] || 0) + got;
+      state.history.unshift({
+        id: Date.now(),
+        text: `Обмен: ${amt} ${from} → ${got.toFixed(4)} ${to}`,
+        time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+      });
+      saveState();
+      renderAll();
+      toast('Обмен завершён');
+    }
+    function setP2pSide(side) {
+      state.p2pSide = side;
+      document.getElementById('p2pBuy').classList.toggle('active', side === 'buy');
+      document.getElementById('p2pSell').classList.toggle('active', side === 'sell');
+      renderP2P();
+    }
+    function renderP2P() {
+      const asset = document.getElementById('p2pAsset').value;
+      const base = PRICES_USD[asset] * RUB_RATE;
+      const offers = [
+        { trader: 'KavkazTrade', rate: (base * 1.01).toFixed(2), bank: 'Амра банк', limit: '5 000 – 250 000 ₽' },
+        { trader: 'Sbpseller_99', rate: (base * 1.02).toFixed(2), bank: 'СБП', limit: '1 000 – 120 000 ₽' },
+        { trader: 'TBank_Desk', rate: (base * 1.03).toFixed(2), bank: 'Т-Банк', limit: '10 000 – 500 000 ₽' },
+        { trader: 'CardFast', rate: (base * 1.04).toFixed(2), bank: 'Сбербанк / Карта', limit: '2 000 – 180 000 ₽' }
+      ];
+      document.getElementById('p2pList').innerHTML = offers.map(o => `
+        <div class="p2p-item">
+          <div class="p2p-top"><span>${o.trader}</span><span>${o.rate} ₽</span></div>
+          <div class="p2p-meta"><span class="badge">${o.bank}</span> Лимит: ${o.limit}</div>
+          <button class="btn ${state.p2pSide === 'buy' ? 'green' : ''}" style="width:100%; padding:9px;" onclick="dealP2P('${o.trader}','${asset}','${o.bank}')">
+            ${state.p2pSide === 'buy' ? 'Купить ' + asset : 'Продать ' + asset}
+          </button>
+        </div>
+      `).join('');
+    }
+    function dealP2P(trader, asset, bank) {
+      state.history.unshift({
+        id: Date.now(),
+        text: `P2P заявка (${state.p2pSide === 'buy' ? 'покупка' : 'продажа'} ${asset}) у ${trader} · ${bank}`,
+        time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+      });
+      saveState();
+      renderHistory();
+      toast('P2P заявка создана');
+    }
+    function renderHistory() {
+      document.getElementById('historyList').innerHTML = state.history.length
+        ? state.history.map(h => `
+            <div class="asset">
+              <div class="asset-name" style="font-size:13px; font-weight:500;">${h.text}</div>
+              <div class="asset-sub">${h.time}</div>
+            </div>
+          `).join('')
+        : '<div class="subtitle">Операций пока нет</div>';
+    }
+    function renderAll() {
+      renderWallet();
+      calcSwap();
+      renderP2P();
+      renderHistory();
+    }
+    renderAll();
+  </script>
+</body>
+</html>
