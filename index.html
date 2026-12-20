@@ -77,6 +77,7 @@
       display: grid; place-items: center; font-weight: 900; font-size: 21px;
       animation: gradShift 5s ease infinite, floatSlow 3.4s ease-in-out infinite;
       box-shadow: 0 0 26px rgba(59, 130, 246, 0.45);
+      cursor: pointer; user-select: none;
     }
     @keyframes gradShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
     @keyframes floatSlow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
@@ -135,7 +136,6 @@
     }
     @keyframes textShine { to { background-position: 200% center; } }
 
-    /* Транзитный кошелёк */
     .transit-card {
       border-color: rgba(245, 158, 11, 0.36);
       background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(16, 23, 38, 0.85));
@@ -163,6 +163,13 @@
     .btn-mini:active { transform: scale(0.93); }
     .btn-mini.ok { background: var(--green); color: #05130a; }
     .btn-mini.no { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+
+    .admin-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(34, 197, 94, 0.16); border: 1px solid rgba(34, 197, 94, 0.45);
+      border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: 12px; font-weight: 700; color: #86efac;
+    }
+    .admin-banner.show { display: flex; }
 
     .seg {
       display: inline-flex; background: var(--surface-2); padding: 3px; border-radius: 12px; border: 1px solid var(--border);
@@ -325,6 +332,7 @@
     .req-box {
       background: var(--surface-2); border: 1px dashed rgba(245, 158, 11, 0.5);
       border-radius: 13px; padding: 10px 12px; margin-top: 10px; font-size: 12px; color: #fde68a;
+      word-break: break-all;
     }
 
     .toast {
@@ -356,7 +364,7 @@
   <div class="app">
     <div class="header">
       <div class="brand">
-        <div class="logo">₿</div>
+        <div class="logo" id="logoBtn" ondblclick="openAdminPin()" title="Двойное нажатие для входа администратора">₿</div>
         <div>
           <div class="title">CryptoBot P2P</div>
           <div class="subtitle"><span class="pulse-ring"></span><span id="userLabel">Онлайн · Telegram Mini App</span></div>
@@ -368,6 +376,11 @@
           Курс
         </span>
       </button>
+    </div>
+
+    <div class="admin-banner" id="adminBanner">
+      <span>Режим администратора активен</span>
+      <button class="btn-mini no" onclick="logoutAdmin()">Выйти</button>
     </div>
 
     <div class="ticker-wrap"><div class="ticker" id="ticker"></div></div>
@@ -402,7 +415,7 @@
         <div class="balance-top">
           <div>
             <div class="title">Транзитный кошелёк</div>
-            <div class="subtitle">Средства в пути · ручное зачисление</div>
+            <div class="subtitle" id="transitSub">Средства в пути · подтверждает администратор</div>
           </div>
           <span class="badge amber" id="transitTotal">0.00 USD</span>
         </div>
@@ -496,6 +509,7 @@
     </div>
   </nav>
 
+  <!-- Модалка пополнения / вывода -->
   <div class="modal-bg" id="modal">
     <div class="modal">
       <div class="title" id="modalTitle">Операция</div>
@@ -506,12 +520,26 @@
       <label>Сумма</label>
       <input id="modalAmount" type="number" step="any" placeholder="100" />
       <div class="req-box" id="depositBox">
-        Деньги поступят в <b>Транзитный кошелёк</b>.<br>
+        Деньги поступят в <b>Транзитный кошелёк</b> и будут зачислены после проверки администратором.<br>
         Адрес: <span id="depositAddr">TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE</span>
       </div>
       <div class="row-actions" style="margin-top:14px;">
         <button class="btn secondary" onclick="closeModal()">Отмена</button>
-        <button class="btn green" id="modalSubmit" onclick="confirmModal()">В транзит</button>
+        <button class="btn green" id="modalSubmit" onclick="confirmModal()">Отправить заявку</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка входа администратора -->
+  <div class="modal-bg" id="adminModal">
+    <div class="modal">
+      <div class="title">Вход администратора</div>
+      <div class="subtitle" style="margin-top:4px;">Введите ПИН-код для подтверждения транзитных операций</div>
+      <label>ПИН-код</label>
+      <input id="adminPinInput" type="password" inputmode="numeric" placeholder="••••" />
+      <div class="row-actions" style="margin-top:14px;">
+        <button class="btn secondary" onclick="closeAdminPin()">Отмена</button>
+        <button class="btn green" onclick="verifyAdminPin()">Войти</button>
       </div>
     </div>
   </div>
@@ -594,6 +622,9 @@
       if (u) document.getElementById('userLabel').textContent = '@' + (u.username || u.first_name);
     }
 
+    const ADMIN_PIN = '2026';
+    let isAdmin = false;
+
     const PRICES_USD = { USDT: 1, TON: 5.4, BTC: 88000 };
     const CHANGES_24H = { USDT: '+0.02%', TON: '+4.8%', BTC: '+2.3%' };
     const RUB_RATE = 96;
@@ -603,7 +634,7 @@
       '24H': [62, 56, 59, 49, 44, 51, 36, 32, 26, 18, 12],
       '7D': [66, 62, 54, 58, 46, 40, 44, 30, 22, 16, 10]
     };
-    const STORAGE_KEY = 'cryptobot_transit_v5';
+    const STORAGE_KEY = 'cryptobot_transit_v6';
     const defaultState = () => ({
       fiat: 'USD', p2pSide: 'buy',
       balances: { USDT: 1250, TON: 45, BTC: 0.015 },
@@ -623,6 +654,29 @@
       el.textContent = msg; el.classList.add('show');
       if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
       setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function openAdminPin() {
+      document.getElementById('adminPinInput').value = '';
+      document.getElementById('adminModal').classList.add('open');
+    }
+    function closeAdminPin() { document.getElementById('adminModal').classList.remove('open'); }
+    function verifyAdminPin() {
+      const val = document.getElementById('adminPinInput').value.trim();
+      if (val !== ADMIN_PIN) return toast('Неверный ПИН-код');
+      isAdmin = true;
+      closeAdminPin();
+      document.getElementById('adminBanner').classList.add('show');
+      document.getElementById('transitSub').textContent = 'Режим администратора · можно подтверждать';
+      renderTransit();
+      toast('Режим администратора включён');
+    }
+    function logoutAdmin() {
+      isAdmin = false;
+      document.getElementById('adminBanner').classList.remove('show');
+      document.getElementById('transitSub').textContent = 'Средства в пути · подтверждает администратор';
+      renderTransit();
+      toast('Выход из режима администратора');
     }
 
     function renderTicker() {
@@ -688,31 +742,35 @@
             <div class="transit-item">
               <div>
                 <div class="asset-name" style="font-size:13px;">${x.amount} ${x.coin} <span class="badge">${x.net}</span></div>
-                <div class="asset-sub">Ожидает подтверждения · ${x.time}</div>
+                <div class="asset-sub">Ожидает проверки администратора · ${x.time}</div>
               </div>
-              <div style="display:flex;gap:6px;">
-                <button class="btn-mini ok" onclick="settleTransit(${x.id})">Зачислить</button>
-                <button class="btn-mini no" onclick="cancelTransit(${x.id})">Отмена</button>
-              </div>
+              ${isAdmin ? `
+                <div style="display:flex;gap:6px;">
+                  <button class="btn-mini ok" onclick="settleTransit(${x.id})">Зачислить</button>
+                  <button class="btn-mini no" onclick="cancelTransit(${x.id})">Отклонить</button>
+                </div>` : `
+                <span class="badge amber">На проверке</span>`}
             </div>`).join('')
         : '<div class="subtitle">Транзитный кошелёк пуст</div>';
     }
 
     function settleTransit(id) {
+      if (!isAdmin) return toast('Подтверждает только администратор');
       const idx = state.transit.findIndex(x => x.id === id);
       if (idx === -1) return;
       const item = state.transit.splice(idx, 1)[0];
       state.balances[item.coin] = (state.balances[item.coin] || 0) + item.amount;
-      state.history.unshift({ id: Date.now(), type: 'Пополнение', text: `Зачислено из транзита: +${item.amount} ${item.coin}`, time: new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) });
+      state.history.unshift({ id: Date.now(), type: 'Пополнение', text: `Подтверждено админом: +${item.amount} ${item.coin}`, time: new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) });
       saveState(); renderAll(); burstSparkles(innerWidth / 2, 260); toast('Зачислено на баланс');
     }
 
     function cancelTransit(id) {
+      if (!isAdmin) return toast('Доступно только администратору');
       const idx = state.transit.findIndex(x => x.id === id);
       if (idx === -1) return;
       const item = state.transit.splice(idx, 1)[0];
-      state.history.unshift({ id: Date.now(), type: 'Транзит', text: `Отменён транзит: ${item.amount} ${item.coin}`, time: new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) });
-      saveState(); renderTransit(); renderHistory(); toast('Заявка отменена');
+      state.history.unshift({ id: Date.now(), type: 'Транзит', text: `Отклонено админом: ${item.amount} ${item.coin}`, time: new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) });
+      saveState(); renderTransit(); renderHistory(); toast('Заявка отклонена');
     }
 
     function renderWallet() {
@@ -736,7 +794,7 @@
     function openModal(mode) {
       modalMode = mode;
       document.getElementById('modalTitle').textContent = mode === 'deposit' ? 'Заявка на пополнение' : 'Вывод средств';
-      document.getElementById('modalSubmit').textContent = mode === 'deposit' ? 'В транзит' : 'Вывести';
+      document.getElementById('modalSubmit').textContent = mode === 'deposit' ? 'Отправить заявку' : 'Вывести';
       document.getElementById('depositBox').classList.toggle('hidden', mode !== 'deposit');
       document.getElementById('modalAmount').value = '';
       updateDepositAddr();
@@ -753,9 +811,9 @@
 
       if (modalMode === 'deposit') {
         state.transit.unshift({ id: Date.now(), coin, net, amount: amt, time: t });
-        state.history.unshift({ id: Date.now() + 1, type: 'Транзит', text: `Создан транзит: ${amt} ${coin} (${net})`, time: t });
+        state.history.unshift({ id: Date.now() + 1, type: 'Транзит', text: `Заявка в транзит: ${amt} ${coin} (${net})`, time: t });
         saveState(); closeModal(); renderWallet(); renderHistory();
-        toast('Средства направлены в транзит');
+        toast('Отправлено в транзит · ждёт проверки');
       } else {
         if ((state.balances[coin] || 0) < amt) return toast('Недостаточно средств');
         state.balances[coin] -= amt;
@@ -838,7 +896,7 @@
         state.transit.unshift({ id: Date.now(), coin: pendingP2P.asset, net: 'P2P', amount: 100, time: t });
       }
       state.history.unshift({ id: Date.now() + 1, type: 'P2P', text: `P2P заявка (${state.p2pSide==='buy'?'покупка':'продажа'} ${pendingP2P.asset}) у ${pendingP2P.trader} · ${pendingP2P.bank}`, time: t });
-      saveState(); renderTransit(); renderHistory(); closeSheet(); burstSparkles(innerWidth/2, innerHeight - 160); toast('Оплата отмечена · отправлено в транзит');
+      saveState(); renderTransit(); renderHistory(); closeSheet(); burstSparkles(innerWidth/2, innerHeight - 160); toast('Оплата отмечена · ждёт проверки админа');
     }
     function renderMarket() {
       const rows = [{ coin:'USDT',name:'Tether USD',liq:'Высокая'},{ coin:'TON',name:'Toncoin',liq:'Высокая'},{ coin:'BTC',name:'Bitcoin',liq:'Глубокая' }];
