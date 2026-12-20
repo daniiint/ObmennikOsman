@@ -2,195 +2,790 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CryptoBot P2P</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CryptoBot P2P — Обменник и транзит</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 14px; background: #0b1120; color: #f8fafc; }
-    .app { max-width: 460px; margin: 0 auto; }
-    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .title { font-size: 18px; font-weight: 700; }
-    .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #1e293b; color: #38bdf8; }
-    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
-    .tab { padding: 9px 6px; border-radius: 10px; border: 1px solid #1e293b; background: #111827; color: #94a3b8; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .tab.active { background: #2563eb; color: #fff; border-color: #3b82f6; }
-    .panel { display: none; background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 14px; }
+    :root {
+      --bg: #070b14;
+      --bg-elev: #0e1626;
+      --card: rgba(17, 27, 46, 0.78);
+      --card-border: rgba(125, 179, 255, 0.16);
+      --text: #f3f7ff;
+      --muted: #8fa3c4;
+      --accent: #3b82f6;
+      --accent-2: #22d3ee;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 20px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Анимированный фон */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(72px);
+      opacity: 0.42;
+      animation: floatOrb 12s var(--ease) infinite alternate;
+    }
+
+    .orb-1 {
+      width: 320px;
+      height: 320px;
+      background: radial-gradient(circle, #2563eb, transparent 70%);
+      top: -90px;
+      left: -80px;
+    }
+
+    .orb-2 {
+      width: 280px;
+      height: 280px;
+      background: radial-gradient(circle, #06b6d4, transparent 70%);
+      right: -90px;
+      top: 160px;
+      animation-delay: -4s;
+    }
+
+    .orb-3 {
+      width: 340px;
+      height: 340px;
+      background: radial-gradient(circle, #6366f1, transparent 70%);
+      bottom: -140px;
+      left: 20%;
+      opacity: 0.25;
+      animation-delay: -8s;
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(18px, -22px) scale(1.08); }
+      100% { transform: translate(-14px, 16px) scale(0.96); }
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 18px 16px 96px;
+      animation: appEnter 0.55s var(--ease) both;
+    }
+
+    @keyframes appEnter {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Шапка */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-ring {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      box-shadow: 0 10px 28px rgba(34, 211, 238, 0.28);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .logo-ring::after {
+      content: "";
+      position: absolute;
+      inset: -100%;
+      background: linear-gradient(120deg, transparent 35%, rgba(255,255,255,0.45) 50%, transparent 65%);
+      animation: shimmer 3.6s infinite;
+    }
+
+    @keyframes shimmer {
+      0% { transform: translateX(-60%) translateY(-60%); }
+      100% { transform: translateX(60%) translateY(60%); }
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      70% { box-shadow: 0 0 0 9px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .user-chip {
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      font-size: 12px;
+      color: var(--muted);
+      backdrop-filter: blur(14px);
+    }
+
+    /* Карточка баланса */
+    .hero-card {
+      background: linear-gradient(155deg, rgba(24, 40, 72, 0.88), rgba(11, 18, 33, 0.92));
+      border: 1px solid var(--card-border);
+      border-radius: 26px;
+      padding: 22px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(18px);
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-card::before {
+      content: "";
+      position: absolute;
+      top: -50%;
+      right: -25%;
+      width: 240px;
+      height: 240px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.25), transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .hero-balance {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 6px 0 14px;
+      background: linear-gradient(90deg, #ffffff, #bae6fd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .actions-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .action-btn {
+      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      border-radius: 16px;
+      padding: 12px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.22s var(--ease), background 0.22s var(--ease), border-color 0.22s var(--ease);
+    }
+
+    .action-btn.primary {
+      background: linear-gradient(135deg, var(--accent), #2563eb);
+      border-color: rgba(147, 197, 253, 0.35);
+      box-shadow: 0 12px 26px rgba(37, 99, 235, 0.38);
+    }
+
+    .action-btn:hover { transform: translateY(-2px); }
+    .action-btn:active { transform: scale(0.95); }
+
+    /* Вкладки */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 5px;
+      border-radius: 16px;
+      background: rgba(12, 20, 36, 0.85);
+      border: 1px solid var(--card-border);
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s var(--ease);
+    }
+
+    .tab-btn.active {
+      background: rgba(59, 130, 246, 0.2);
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.35);
+    }
+
+    .panel {
+      display: none;
+      animation: fadeSlide 0.32s var(--ease);
+    }
+
     .panel.active { display: block; }
-    .balances { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-    .bal-card { background: #0b1120; border: 1px solid #1e293b; border-radius: 10px; padding: 10px; }
-    .bal-coin { font-size: 11px; color: #94a3b8; }
-    .bal-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
-    label { display: block; font-size: 12px; color: #cbd5e1; margin: 10px 0 5px; }
-    select, input { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #334155; background: #0b1120; color: #fff; font-size: 14px; }
-    .btn { width: 100%; margin-top: 14px; padding: 12px; border: 0; border-radius: 11px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 14px; cursor: pointer; }
-    .btn.secondary { background: #334155; color: #f8fafc; }
-    .offer { background: #0b1120; border: 1px solid #1e293b; border-radius: 10px; padding: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
-    .offer small { color: #94a3b8; display: block; }
-    .offer button { padding: 7px 12px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
-    .log { margin-top: 12px; padding: 10px; border-radius: 10px; background: #0b1120; border: 1px solid #1e293b; font-size: 12px; color: #e2e8f0; white-space: pre-wrap; }
-    .hint { margin-top: 8px; font-size: 12px; color: #fbbf24; }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Активы */
+    .asset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .asset-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      backdrop-filter: blur(14px);
+      transition: transform 0.22s var(--ease), border-color 0.22s var(--ease);
+    }
+
+    .asset-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(125, 211, 252, 0.35);
+    }
+
+    .asset-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .coin-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .coin-usdt { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .coin-ton  { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+    .coin-btc  { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+
+    .asset-name { font-weight: 700; font-size: 15px; }
+    .asset-net  { font-size: 12px; color: var(--muted); }
+
+    .asset-right { text-align: right; }
+    .asset-val   { font-weight: 700; font-size: 15px; }
+    .asset-fiat  { font-size: 12px; color: var(--muted); }
+
+    /* P2P карточки */
+    .p2p-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 10px;
+      backdrop-filter: blur(14px);
+    }
+
+    .p2p-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .merchant { font-weight: 700; font-size: 15px; }
+    .price    { font-weight: 800; font-size: 17px; color: #38bdf8; }
+
+    .p2p-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .btn-buy {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(135deg, #10b981, #059669);
+      transition: transform 0.2s var(--ease), filter 0.2s var(--ease);
+    }
+
+    .btn-buy:active { transform: scale(0.97); }
+
+    /* История */
+    .tx-item {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 13px 15px;
+      margin-bottom: 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .pill.pending { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    .pill.sent    { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
+
+    /* Модалка */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 15, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .backdrop.open { display: flex; }
+
+    .sheet {
+      width: 100%;
+      max-width: 520px;
+      background: #0d1628;
+      border: 1px solid var(--card-border);
+      border-radius: 26px 26px 0 0;
+      padding: 22px 18px 28px;
+      animation: sheetUp 0.34s var(--ease);
+    }
+
+    @keyframes sheetUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .sheet-title { font-size: 18px; font-weight: 800; margin-bottom: 14px; }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .field input, .field select {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--card-border);
+      background: rgba(7, 13, 25, 0.9);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+
+    .sheet-actions {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--card-border);
+      background: transparent;
+      color: var(--muted);
+      border-radius: 14px;
+      padding: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-submit {
+      border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #04101f;
+      border-radius: 14px;
+      padding: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%) translateY(90px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 100;
+      opacity: 0;
+      transition: transform 0.32s var(--ease), opacity 0.32s var(--ease);
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
   </style>
 </head>
 <body>
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
   <div class="app">
-    <div class="header">
-      <div class="title">CryptoBot P2P</div>
-      <div class="badge" id="userBadge">Mini App</div>
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo-ring">₿</div>
+        <div>
+          <div class="brand-title">CryptoBot P2P</div>
+          <div class="brand-sub"><span class="pulse-dot"></span> Транзитный шлюз активен</div>
+        </div>
+      </div>
+      <div class="user-chip" id="userChip">@guest</div>
+    </div>
+
+    <div class="hero-card">
+      <div class="hero-label">Оценочный баланс</div>
+      <div class="hero-balance" id="totalBalance">$0.00</div>
+      <div class="actions-row">
+        <button class="action-btn primary" onclick="openModal('deposit')">
+          <span>Пополнить</span>
+        </button>
+        <button class="action-btn" onclick="openModal('withdraw')">
+          <span>Вывести</span>
+        </button>
+        <button class="action-btn" onclick="openModal('swap')">
+          <span>Обменять</span>
+        </button>
+      </div>
     </div>
 
     <div class="tabs">
-      <button class="tab active" data-tab="wallet">Кошелёк</button>
-      <button class="tab" data-tab="deposit">Транзит</button>
-      <button class="tab" data-tab="swap">Обмен</button>
-      <button class="tab" data-tab="p2p">P2P</button>
+      <button class="tab-btn active" data-tab="assets" onclick="switchTab('assets')">Активы</button>
+      <button class="tab-btn" data-tab="p2p" onclick="switchTab('p2p')">P2P Маркет</button>
+      <button class="tab-btn" data-tab="history" onclick="switchTab('history')">Заявки</button>
     </div>
 
-    <div class="panel active" id="panel-wallet">
-      <div class="balances">
-        <div class="bal-card"><div class="bal-coin">USDT</div><div class="bal-val" id="b-usdt">0.00</div></div>
-        <div class="bal-card"><div class="bal-coin">TON</div><div class="bal-val" id="b-ton">0.00</div></div>
-        <div class="bal-card"><div class="bal-coin">BTC</div><div class="bal-val" id="b-btc">0.0000</div></div>
+    <section id="panel-assets" class="panel active">
+      <div class="asset-list">
+        <div class="asset-card">
+          <div class="asset-left">
+            <div class="coin-badge coin-usdt">₮</div>
+            <div>
+              <div class="asset-name">Tether USDT</div>
+              <div class="asset-net">TRC-20 / TON</div>
+            </div>
+          </div>
+          <div class="asset-right">
+            <div class="asset-val" id="bal-usdt">0.00</div>
+            <div class="asset-fiat">≈ $0.00</div>
+          </div>
+        </div>
+        <div class="asset-card">
+          <div class="asset-left">
+            <div class="coin-badge coin-ton">◆</div>
+            <div>
+              <div class="asset-name">Toncoin</div>
+              <div class="asset-net">The Open Network</div>
+            </div>
+          </div>
+          <div class="asset-right">
+            <div class="asset-val" id="bal-ton">0.00</div>
+            <div class="asset-fiat">≈ $0.00</div>
+          </div>
+        </div>
+        <div class="asset-card">
+          <div class="asset-left">
+            <div class="coin-badge coin-btc">₿</div>
+            <div>
+              <div class="asset-name">Bitcoin</div>
+              <div class="asset-net">BTC Network</div>
+            </div>
+          </div>
+          <div class="asset-right">
+            <div class="asset-val" id="bal-btc">0.0000</div>
+            <div class="asset-fiat">≈ $0.00</div>
+          </div>
+        </div>
       </div>
-      <button class="btn secondary" id="goDepositBtn" type="button">Пополнить через транзит</button>
-    </div>
+    </section>
 
-    <div class="panel" id="panel-deposit">
-      <label for="depCoin">Монета</label>
-      <select id="depCoin">
-        <option value="USDT">USDT</option>
-        <option value="TON">TON</option>
-        <option value="BTC">BTC</option>
-      </select>
-
-      <label for="depNet">Сеть</label>
-      <select id="depNet">
-        <option value="TRC-20">TRC-20</option>
-        <option value="TON">TON</option>
-        <option value="BTC">BTC</option>
-        <option value="BEP-20">BEP-20</option>
-      </select>
-
-      <label for="depAmount">Сумма</label>
-      <input id="depAmount" type="number" step="any" min="0.0001" placeholder="Например, 50" />
-
-      <button class="btn" id="sendTransitBtn" type="button">Отправить заявку в транзит</button>
-    </div>
-
-    <div class="panel" id="panel-swap">
-      <label for="swapFrom">Отдаю</label>
-      <select id="swapFrom">
-        <option value="USDT">USDT</option>
-        <option value="TON">TON</option>
-        <option value="BTC">BTC</option>
-      </select>
-      <label for="swapTo">Получаю</label>
-      <select id="swapTo">
-        <option value="TON">TON</option>
-        <option value="USDT">USDT</option>
-        <option value="BTC">BTC</option>
-      </select>
-      <label for="swapAmount">Сумма</label>
-      <input id="swapAmount" type="number" step="any" placeholder="100" />
-      <button class="btn secondary" id="swapBtn" type="button">Зафиксировать заявку на обмен</button>
-    </div>
-
-    <div class="panel" id="panel-p2p">
-      <div class="offer">
-        <div><strong>Merchant_01</strong><small>USDT · 96.5 RUB · СБП / Карта</small></div>
-        <button type="button" onclick="sendP2P('Merchant_01', 'USDT', 96.5)">Купить</button>
+    <section id="panel-p2p" class="panel">
+      <div class="p2p-card">
+        <div class="p2p-top">
+          <div class="merchant">OsmanTrade · 99.4%</div>
+          <div class="price">96.40 ₽</div>
+        </div>
+        <div class="p2p-meta">
+          <span>Лимит: 1 000 – 150 000 ₽</span>
+          <span>СБП · Карта</span>
+        </div>
+        <button class="btn-buy" onclick="sendP2P('USDT', 'OsmanTrade', 96.40)">Купить USDT</button>
       </div>
-      <div class="offer">
-        <div><strong>TonDesk</strong><small>TON · 510 RUB · СБП</small></div>
-        <button type="button" onclick="sendP2P('TonDesk', 'TON', 510)">Купить</button>
+      <div class="p2p-card">
+        <div class="p2p-top">
+          <div class="merchant">AbkhazDesk · 98.9%</div>
+          <div class="price">542.00 ₽</div>
+        </div>
+        <div class="p2p-meta">
+          <span>Лимит: 2 000 – 300 000 ₽</span>
+          <span>Перевод</span>
+        </div>
+        <button class="btn-buy" onclick="sendP2P('TON', 'AbkhazDesk', 542.00)">Купить TON</button>
       </div>
-    </div>
+    </section>
 
-    <div class="log" id="logBox">История действий появится здесь.</div>
-    <div class="hint" id="hintBox"></div>
+    <section id="panel-history" class="panel">
+      <div id="txList"></div>
+    </section>
   </div>
+
+  <div class="backdrop" id="modalBackdrop" onclick="closeModal(event)">
+    <div class="sheet" onclick="event.stopPropagation()">
+      <div class="sheet-title" id="modalTitle">Пополнение в транзит</div>
+      <div class="field" id="coinField">
+        <label>Актив</label>
+        <select id="modalCoin">
+          <option value="USDT">USDT</option>
+          <option value="TON">TON</option>
+          <option value="BTC">BTC</option>
+        </select>
+      </div>
+      <div class="field" id="netField">
+        <label>Сеть</label>
+        <select id="modalNet">
+          <option value="TRC-20">TRC-20</option>
+          <option value="TON">TON</option>
+          <option value="BTC">BTC</option>
+        </select>
+      </div>
+      <div class="field" id="swapField" style="display:none;">
+        <label>Направление обмена</label>
+        <select id="modalSwapDir">
+          <option value="USDT->TON">USDT → TON</option>
+          <option value="TON->USDT">TON → USDT</option>
+          <option value="USDT->BTC">USDT → BTC</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Сумма</label>
+        <input id="modalAmount" type="number" step="any" min="0.0001" placeholder="Например, 100" />
+      </div>
+      <div class="sheet-actions">
+        <button class="btn-ghost" onclick="closeModal()">Отмена</button>
+        <button class="btn-submit" onclick="submitModal()">Отправить заявку</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
 
   <script>
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-    const logBox = document.getElementById("logBox");
-    const hintBox = document.getElementById("hintBox");
-
     if (tg) {
       tg.ready();
       tg.expand();
       const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
       if (u) {
-        document.getElementById("userBadge").textContent = u.username ? "@" + u.username : "ID " + u.id;
+        document.getElementById('userChip').textContent = u.username ? '@' + u.username : 'ID ' + u.id;
       }
-    } else {
-      hintBox.textContent = "Откройте Mini App через кнопку в боте — вне Telegram sendData не работает.";
     }
 
-    document.querySelectorAll(".tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
-      });
-    });
+    let modalMode = 'deposit';
+    const localOrders = JSON.parse(localStorage.getItem('obmennik_orders') || '[]');
 
-    document.getElementById("goDepositBtn").addEventListener("click", () => {
-      document.querySelector('.tab[data-tab="deposit"]').click();
-    });
-
-    function pushLog(msg) {
-      const time = new Date().toLocaleTimeString();
-      logBox.textContent = `[${time}] ${msg}\n` + logBox.textContent;
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
     }
 
-    function sendToBot(payload) {
-      if (!tg || typeof tg.sendData !== "function") {
-        pushLog("Ошибка: нет доступа к Telegram.WebApp.sendData");
-        return false;
-      }
-      tg.sendData(JSON.stringify(payload));
-      return true;
+    function switchTab(name) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('panel-' + name).classList.add('active');
+      if (name === 'history') renderOrders();
     }
 
-    document.getElementById("depCoin").addEventListener("change", (e) => {
-      const netEl = document.getElementById("depNet");
-      if (e.target.value === "TON") netEl.value = "TON";
-      if (e.target.value === "BTC") netEl.value = "BTC";
-      if (e.target.value === "USDT") netEl.value = "TRC-20";
-    });
+    function openModal(mode) {
+      modalMode = mode;
+      const title = document.getElementById('modalTitle');
+      const netField = document.getElementById('netField');
+      const coinField = document.getElementById('coinField');
+      const swapField = document.getElementById('swapField');
 
-    document.getElementById("sendTransitBtn").addEventListener("click", () => {
-      const coin = document.getElementById("depCoin").value;
-      const net = document.getElementById("depNet").value;
-      const amount = parseFloat(document.getElementById("depAmount").value);
-      if (!Number.isFinite(amount) || amount <= 0) {
-        pushLog("Введите корректную сумму больше 0.");
+      coinField.style.display = mode === 'swap' ? 'none' : 'block';
+      netField.style.display = mode === 'swap' ? 'none' : 'block';
+      swapField.style.display = mode === 'swap' ? 'block' : 'none';
+
+      if (mode === 'deposit') title.textContent = 'Пополнение в транзит';
+      if (mode === 'withdraw') title.textContent = 'Заявка на вывод';
+      if (mode === 'swap') title.textContent = 'Обмен активов';
+
+      document.getElementById('modalAmount').value = '';
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+
+    function closeModal(e) {
+      if (e && e.target !== e.currentTarget) return;
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
+
+    function saveOrder(label, status) {
+      localOrders.unshift({ label, status, time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) });
+      localStorage.setItem('obmennik_orders', JSON.stringify(localOrders.slice(0, 25)));
+      renderOrders();
+    }
+
+    function renderOrders() {
+      const box = document.getElementById('txList');
+      if (!localOrders.length) {
+        box.innerHTML = '<div class="tx-item"><span>Заявок пока нет</span><span class="pill pending">пусто</span></div>';
         return;
       }
-      if (sendToBot({ action: "transit_deposit", coin, net, amount })) {
-        pushLog(`Отправлено в транзит: ${amount} ${coin} (${net}). Ожидайте проверки.`);
-      }
-    });
+      box.innerHTML = localOrders.map(o => `
+        <div class="tx-item">
+          <div>
+            <div style="font-weight:700">${o.label}</div>
+            <div style="font-size:11px;color:var(--muted)">${o.time}</div>
+          </div>
+          <span class="pill ${o.status}">${o.status === 'pending' ? 'на проверке' : 'отправлено'}</span>
+        </div>
+      `).join('');
+    }
 
-    document.getElementById("swapBtn").addEventListener("click", () => {
-      const from = document.getElementById("swapFrom").value;
-      const to = document.getElementById("swapTo").value;
-      const amount = parseFloat(document.getElementById("swapAmount").value);
-      if (!Number.isFinite(amount) || amount <= 0) {
-        pushLog("Введите сумму обмена.");
-        return;
+    function dispatchToBot(payload, fallbackCmd) {
+      if (tg && typeof tg.sendData === 'function') {
+        try {
+          tg.sendData(JSON.stringify(payload));
+        } catch (_) {}
       }
-      if (sendToBot({ action: "swap_request", from, to, amount })) {
-        pushLog(`Заявка на обмен отправлена боту: ${amount} ${from} -> ${to}`);
-      }
-    });
-
-    function sendP2P(merchant, coin, price) {
-      if (sendToBot({ action: "p2p_buy", merchant, coin, price })) {
-        pushLog(`P2P-запрос отправлен боту: ${coin} у ${merchant}`);
+      if (fallbackCmd && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fallbackCmd).catch(() => {});
       }
     }
+
+    function submitModal() {
+      const amount = parseFloat(document.getElementById('modalAmount').value);
+      if (!amount || amount <= 0) {
+        toast('Введите корректную сумму');
+        return;
+      }
+
+      if (modalMode === 'swap') {
+        const dir = document.getElementById('modalSwapDir').value;
+        const [from, to] = dir.split('->');
+        const payload = { action: 'swap_request', amount, from, to };
+        dispatchToBot(payload, '');
+        saveOrder(`Обмен ${amount} ${from} → ${to}`, 'sent');
+        toast('Заявка на обмен отправлена');
+      } else {
+        const coin = document.getElementById('modalCoin').value;
+        const net = document.getElementById('modalNet').value;
+        const action = modalMode === 'deposit' ? 'transit_deposit' : 'withdraw_request';
+        const payload = { action, coin, net, amount };
+        const cmd = modalMode === 'deposit' ? `/deposit ${coin} ${net} ${amount}` : '';
+        dispatchToBot(payload, cmd);
+        saveOrder(`${modalMode === 'deposit' ? 'Депозит' : 'Вывод'} ${amount} ${coin} (${net})`, 'pending');
+        toast(cmd ? `Заявка создана. Команда ${cmd} скопирована (если бот не получил WebAppData)` : 'Заявка отправлена');
+      }
+
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
+
+    function sendP2P(coin, merchant, price) {
+      dispatchToBot({ action: 'p2p_buy', coin, merchant, price }, '');
+      saveOrder(`P2P ${coin} у ${merchant} (${price} ₽)`, 'sent');
+      toast(`P2P-запрос на ${coin} отправлен`);
+    }
+
+    renderOrders();
   </script>
 </body>
 </html>
