@@ -364,7 +364,7 @@
   <div class="app">
     <div class="header">
       <div class="brand">
-        <div class="logo" id="logoBtn" ondblclick="openAdminPin()" title="Двойное нажатие для входа администратора">₿</div>
+        <div class="logo" id="logoBtn" onclick="handleLogoTap()" title="4 быстрых нажатия для входа администратора">₿</div>
         <div>
           <div class="title">CryptoBot P2P</div>
           <div class="subtitle"><span class="pulse-ring"></span><span id="userLabel">Онлайн · Telegram Mini App</span></div>
@@ -410,7 +410,6 @@
         </div>
       </div>
 
-      <!-- Транзитный кошелёк -->
       <div class="card transit-card">
         <div class="balance-top">
           <div>
@@ -509,7 +508,6 @@
     </div>
   </nav>
 
-  <!-- Модалка пополнения / вывода -->
   <div class="modal-bg" id="modal">
     <div class="modal">
       <div class="title" id="modalTitle">Операция</div>
@@ -530,13 +528,12 @@
     </div>
   </div>
 
-  <!-- Модалка входа администратора -->
   <div class="modal-bg" id="adminModal">
     <div class="modal">
       <div class="title">Вход администратора</div>
       <div class="subtitle" style="margin-top:4px;">Введите ПИН-код для подтверждения транзитных операций</div>
       <label>ПИН-код</label>
-      <input id="adminPinInput" type="password" inputmode="numeric" placeholder="••••" />
+      <input id="adminPinInput" type="password" inputmode="numeric" placeholder="••••••" />
       <div class="row-actions" style="margin-top:14px;">
         <button class="btn secondary" onclick="closeAdminPin()">Отмена</button>
         <button class="btn green" onclick="verifyAdminPin()">Войти</button>
@@ -622,8 +619,21 @@
       if (u) document.getElementById('userLabel').textContent = '@' + (u.username || u.first_name);
     }
 
-    const ADMIN_PIN = '2026';
+    const ADMIN_PIN = '200709';
     let isAdmin = false;
+    let logoTapCount = 0;
+    let logoTapTimer = null;
+
+    function handleLogoTap() {
+      logoTapCount += 1;
+      clearTimeout(logoTapTimer);
+      if (logoTapCount >= 4) {
+        logoTapCount = 0;
+        openAdminPin();
+        return;
+      }
+      logoTapTimer = setTimeout(() => { logoTapCount = 0; }, 1100);
+    }
 
     const PRICES_USD = { USDT: 1, TON: 5.4, BTC: 88000 };
     const CHANGES_24H = { USDT: '+0.02%', TON: '+4.8%', BTC: '+2.3%' };
@@ -634,7 +644,7 @@
       '24H': [62, 56, 59, 49, 44, 51, 36, 32, 26, 18, 12],
       '7D': [66, 62, 54, 58, 46, 40, 44, 30, 22, 16, 10]
     };
-    const STORAGE_KEY = 'cryptobot_transit_v6';
+    const STORAGE_KEY = 'cryptobot_transit_v7';
     const defaultState = () => ({
       fiat: 'USD', p2pSide: 'buy',
       balances: { USDT: 1250, TON: 45, BTC: 0.015 },
@@ -814,6 +824,9 @@
         state.history.unshift({ id: Date.now() + 1, type: 'Транзит', text: `Заявка в транзит: ${amt} ${coin} (${net})`, time: t });
         saveState(); closeModal(); renderWallet(); renderHistory();
         toast('Отправлено в транзит · ждёт проверки');
+        if (tg && typeof tg.sendData === 'function' && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+          tg.sendData(JSON.stringify({ action: 'transit_deposit', coin, net, amount: amt }));
+        }
       } else {
         if ((state.balances[coin] || 0) < amt) return toast('Недостаточно средств');
         state.balances[coin] -= amt;
